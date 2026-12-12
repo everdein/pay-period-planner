@@ -5,11 +5,17 @@
 
 [![Pay Period Planner — household cash-flow planning, by Matthew Clark](docs/images/branding/pay-period-planner-thumbnail.png)](https://github.com/everdein/pay-period-planner)
 
-Pay Period Planner is an independently designed and built household cash-flow
-product for turning income, recurring bills, savings, debt, and important
-dates into a clear plan for the next pay period. It demonstrates product design
-and end-to-end engineering across an accessible React workflow, a Spring Boot
-API, relational PostgreSQL ownership, and qualified verification evidence.
+Pay Period Planner helps a household answer one question before payday. After
+bills, debt payments, and savings, how much money will be left?
+
+I built the React editor, Spring Boot API, and PostgreSQL storage around one
+versioned household plan. If you save a bill in one tab and then try to save
+an older plan in another, the API rejects the stale save and the editor keeps
+your draft visible. The tradeoff is that even edits to different bills can
+conflict.
+
+[Read the portfolio overview](https://everdein.github.io/portfolio/work/pay-period-planner/)
+· [Explore the design decisions and tests](docs/portfolio-case-study.md)
 
 The application is local-first and is not production hosted. A public demo is
 intentionally deferred until hosting, privacy, backup, observability, and reset
