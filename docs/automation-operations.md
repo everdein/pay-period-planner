@@ -72,22 +72,19 @@ intake-only change.
 
 The repository currently uses:
 
-- `ci.yml` for spelling, quality, frontend/backend builds, coverage,
-  PostgreSQL integration, browser, accessibility, responsive, and scans;
-- `codeql.yml` and `dependency-review.yml` for hosted security analysis;
-- `dependabot-auto-merge.yml` for patch-only auto-merge after required checks;
-- `pr-advisory.yml` for combined documentation-drift and dependency-triage
-  context;
-- `weekly-maintenance.yml` for scheduled repository-health evidence.
+- `ci.yml` for application checks, PostgreSQL integration, browser smoke,
+  and container smoke on main.
+- `browser.yml` for browser verification using the backend JAR from the build.
+- `codeql.yml` and `dependency-review.yml` for source and dependency security.
+- `dependabot-auto-merge.yml` for eligible patch updates after required checks.
+- `weekly-maintenance.yml` for the full browser suite and dependency security scan.
 
 Third-party and GitHub-owned actions are pinned to immutable full commit SHAs,
 with release comments retained for Dependabot maintenance. Pull-request
 workflows use concurrency groups to cancel superseded runs without canceling
 protected `main` verification.
 
-Copilot comments and generated advisory packets must be verified against code,
-tests, ADRs, and data-safety rules. A successful advisory workflow does not mean
-the underlying CI job passed.
+Review generated advisory packets against code, tests, ADRs, and data-safety rules.
 
 ## Connector Boundaries
 
@@ -133,63 +130,16 @@ Four optional reviewers cover frontend/UX, backend/data, security/CI, and
 documentation/architecture. Use only those relevant to a change. The parent
 agent consolidates findings and owns the final severity and release judgment.
 
-## Scheduled Maintenance
+## Weekly Verification
 
-`weekly-maintenance.yml` runs deterministic status, dependency, documentation,
-audit, and recent-CI checks on GitHub-hosted runners. Spelling and maintenance
-packet regression checks run in CI only, avoiding duplicate weekly execution.
-Its Monday schedule is 07:15 America/Los_Angeles (10:15 America/New_York while
-both locations observe the same daylight-saving offset). The workflow's IANA
-time zone, not the cron text alone, determines the run time. Packet findings
-are advisory; before acting,
-verify live PR, issue, workflow, dependency, and security state.
+The Monday workflow runs the full Playwright suite, including accessibility
+and responsive checks, and scans all dependency projects with the pinned
+Snyk CLI. It packages the backend once and shares the JAR with the browser job.
+The schedule uses America/Los_Angeles. Manual dispatch is also available.
+A missing Snyk token or an unavailable scanner fails the security job.
 
-`scripts/generate-maintenance-packets.ps1` collects separate Markdown packets
-and structured `comparison.json` and `maintenance-status.json` files under
-runner temporary storage, then appends every packet to the workflow summary.
-The comparison is the current commit against its latest ancestor before seven
-days ago. New repositories compare against an empty tree; no-change weeks use
-the same base and head. An unavailable comparison fails the affected packets
-instead of silently falling back to a clean working tree. This is a rolling
-seven-day window, not a claim that every change since the last successful run
-was reviewed.
-
-For a missed-review gap, run a bounded catch-up with a known successful
-review's full commit SHA as `-BaseRef`; the manual workflow exposes the same
-value as `base_commit`. The script verifies that commit exists and is an
-ancestor of the selected head. It records `explicit-base`, exact base/head
-and a null time window rather than silently reverting to seven days. Missing,
-invalid or unrelated bases fail comparison-dependent packets while retaining
-independent engineering status. Do not combine `-Since` and `-BaseRef`.
-
-```powershell
-./scripts/generate-maintenance-packets.ps1 -OutputDirectory "$env:TEMP/planner-catch-up" -BaseRef <full-reviewed-ancestor-SHA>
-```
-
-The reviewer selects and records the prior successful review and resulting
-head, then verifies the whole final maintenance gate and retained packets.
-This manual catch-up does not create a durable unattended checkpoint or prove
-every historical interval was reviewed. Scheduled runs still use the disclosed
-rolling window. Healthy unchanged runs remain summary/artifact-only; no new
-notification channel or write permission is needed.
-
-Each packet runs independently. A failed collector gets a generic failure
-packet in place of partial output, and its raw exception is not retained.
-Only the selected Markdown and JSON packet files are uploaded, for 14 days;
-database rows, exports, and raw logs are excluded. Dependency triage is a
-declared inventory, not registry update discovery or an authenticated scan.
-
-Failed or skipped packet collection, installation, audit, recent-CI, or artifact
-steps fail the final completion gate. High-or-critical dependency findings
-continue to fail the review. Spelling and packet regression checks remain
-required in CI. Independent diagnostics still run when another check fails.
-Quiet healthy runs write summaries without opening issues or posting messages.
-
-Run `scripts/test-maintenance-packets.ps1` for synthetic regression checks of
-committed changes, initial and no-change windows, summary preservation,
-independent failures, sanitized artifacts, and unavailable comparisons. It uses
-temporary Git fixtures and never accesses PostgreSQL. The test also runs in
-the hosted CI and weekly maintenance workflows.
+Documentation drift and maintenance packets can still be generated locally
+with the scripts in `scripts/` when needed.
 
 Dependabot auto-queueing is narrower than update discovery: only allowlisted
 npm development-tool patch updates with matching manifest/lockfile scope and
@@ -201,18 +151,6 @@ fail closed and the queue request matches the event head. Existing required
 checks still govern the merge. Run the helper's synthetic negative cases with
 `node --test .github/scripts/dependabot-eligibility.test.mjs`; fixtures are not
 evidence of a real eligible update being merged.
-
-Weekly review should look for:
-
-- failing or skipped required checks;
-- stale pull requests or issues;
-- pending security and dependency updates;
-- documentation drift with a concrete contradicted claim;
-- known limitations whose revisit trigger occurred;
-- open product and deployment roadmap items.
-
-Do not automatically merge, label, close, assign, rerun, dismiss, or change
-repository settings from a maintenance packet.
 
 ## Configuration Audit
 

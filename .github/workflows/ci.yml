@@ -8,7 +8,6 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Principle of least privilege for default actions.
 permissions:
   contents: read
 
@@ -21,106 +20,54 @@ jobs:
     name: Code Quality
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
-          cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install frontend dependencies
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+      - name: Check documentation
+        run: |
+          npm ci
+          npm run spell
+          pwsh ./scripts/check-public-corpus.ps1
+          node --test .github/scripts/dependabot-eligibility.test.mjs
+      - name: Verify frontend
         working-directory: frontend
-        run: npm ci
-
-      - name: Verify frontend dependency compatibility
-        working-directory: frontend
-        run: npm run check:dependency-compat
-
-      - name: Run ESLint
-        working-directory: frontend
-        run: npm run lint
-
-      - name: Run TypeScript type check
-        working-directory: frontend
-        run: npm run type-check
-
-      - name: Run tests with coverage
-        working-directory: frontend
-        run: npm run test -- --coverage
-
-      - name: Upload frontend coverage report
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: frontend-coverage
-          path: frontend/coverage
-          if-no-files-found: error
-
-      - name: Build frontend
-        working-directory: frontend
-        run: npm run build
-
-  spell-check:
-    name: Spell Check
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-      - name: Install root tool dependencies
-        run: npm ci
-
-      - name: Run cspell
-        run: npm run spell
-
-      - name: Validate public documentation corpus
-        shell: pwsh
-        run: ./scripts/check-public-corpus.ps1
-
-      - name: Verify maintenance packet regressions
-        shell: pwsh
-        run: ./scripts/test-maintenance-packets.ps1
-      - name: Verify bounded Dependabot patch eligibility
-        run: node --test .github/scripts/dependabot-eligibility.test.mjs
+        run: |
+          npm ci
+          npm run check:dependency-compat
+          npm run lint
+          npm run type-check
+          npm run test -- --coverage
+          npm run build
 
   build-backend:
     name: Build & Test Backend
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
           java-version: '25'
           cache: maven
-
-      - name: Verify backend formatting
+          cache-dependency-path: backend/pom.xml
+      - name: Verify backend
         working-directory: backend
         run: |
-          chmod +x mvnw || true
+          chmod +x mvnw
           ./mvnw -B spotless:check sortpom:verify
-
-      - name: Build backend
-        working-directory: backend
-        run: |
-          chmod +x mvnw || true
           ./mvnw -B clean verify
-
-      - name: Upload backend coverage report
+      - name: Share executable backend
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: backend-coverage
-          path: backend/target/site/jacoco
+          name: backend-browser-runtime
+          path: backend/target/pay-period-planner-api-0.0.1-SNAPSHOT.jar
           if-no-files-found: error
+          retention-days: 1
 
   postgres-integration:
     name: PostgreSQL Integration
@@ -142,256 +89,57 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U financial_app_user -d financial_app"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+          --health-interval 10s --health-timeout 5s --health-retries 5
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
-        with:
-          distribution: temurin
-          java-version: '25'
-          cache: maven
-
-      - name: Run isolated PostgreSQL integration tests
-        working-directory: backend
-        run: |
-          chmod +x mvnw || true
-          ./mvnw -B test -Ppostgres-integration -Djacoco.skip=true
-
-  browser-ux:
-    name: Browser & UX
-    runs-on: ubuntu-24.04
-    needs: [frontend-verification, build-backend]
-    timeout-minutes: 15
-    env:
-      BROWSER_TEST_SCHEMA: financials_browser_ci
-      DATABASE_PASSWORD: financial_app_password
-      DATABASE_USERNAME: financial_app_user
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_DB: financial_app
-          POSTGRES_PASSWORD: financial_app_password
-          POSTGRES_USER: financial_app_user
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U financial_app_user -d financial_app"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
-        with:
-          distribution: temurin
-          java-version: '25'
-          cache: maven
-
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: npm ci
-
-      - name: Install Playwright Chromium browser
-        working-directory: frontend
-        run: npx playwright install --with-deps chromium
-
-      - name: Run complete live browser suite
-        working-directory: frontend
-        run: |
-          chmod +x ../backend/mvnw || true
-          npm run test:e2e -- --project chromium
-
-      - name: Upload browser report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: browser-playwright-report
-          path: |
-            frontend/playwright-report
-            frontend/test-results
-          if-no-files-found: ignore
-
-  coverage-summary:
-    name: Coverage Summary
-    runs-on: ubuntu-latest
-    needs: [frontend-verification, build-backend]
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Download frontend coverage report
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: frontend-coverage
-          path: frontend/coverage
-
-      - name: Download backend coverage report
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: backend-coverage
-          path: backend/target/site/jacoco
-
-      - name: Write coverage summary packet
-        shell: pwsh
-        run: ./scripts/write-coverage-summary.ps1
-
-  snyk-security:
-    name: Snyk Security
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up JDK 25
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
           java-version: '25'
           cache: maven
           cache-dependency-path: backend/pom.xml
-
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-      - name: Check Snyk CLI token availability
-        id: snyk-token
-        env:
-          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      - name: Run isolated PostgreSQL integration tests
+        working-directory: backend
         run: |
-          if [ -n "${SNYK_TOKEN}" ]; then
-            echo "available=true" >> "${GITHUB_OUTPUT}"
-            exit 0
-          fi
+          chmod +x mvnw
+          ./mvnw -B test -Ppostgres-integration -Djacoco.skip=true
 
-          echo "available=false" >> "${GITHUB_OUTPUT}"
-
-          if [ "${GITHUB_ACTOR}" = "dependabot[bot]" ]; then
-            echo "::warning title=Snyk CLI scan skipped::SNYK_TOKEN is unavailable to Dependabot-triggered workflows. Review the repository Snyk PR check and rerun the CI workflow manually if CLI confirmation is required."
-            exit 0
-          fi
-
-          echo "::error title=Snyk CLI scan unavailable::SNYK_TOKEN is not configured for this workflow run."
-          exit 1
-
-      - name: Install Snyk CLI
-        if: steps.snyk-token.outputs.available == 'true'
-        id: snyk-cli
-        run: |
-          version="$(tr -d '[:space:]' < .snyk-cli-version)"
-          if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error title=Invalid Snyk CLI pin::.snyk-cli-version must contain one semantic version."
-            exit 1
-          fi
-
-          npm install -g "snyk@${version}"
-          echo "version=${version}" >> "${GITHUB_OUTPUT}"
-
-      - name: Verify Snyk CLI version
-        if: steps.snyk-token.outputs.available == 'true'
-        env:
-          SNYK_CLI_VERSION: ${{ steps.snyk-cli.outputs.version }}
-        run: |
-          actual="$(snyk --version)"
-          if [ "${actual}" != "${SNYK_CLI_VERSION}" ]; then
-            echo "::error title=Snyk CLI version mismatch::Expected ${SNYK_CLI_VERSION}, received ${actual}."
-            exit 1
-          fi
-
-          echo "Using pinned Snyk CLI ${actual}."
-
-      - name: Snyk test
-        if: steps.snyk-token.outputs.available == 'true'
-        env:
-          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        run: |
-          chmod +x backend/mvnw
-          snyk test --all-projects --fail-fast --severity-threshold=high
+  browser:
+    name: Browser smoke
+    needs: [frontend-verification, build-backend]
+    uses: ./.github/workflows/browser.yml
+    with:
+      full: false
 
   container-smoke:
     name: Container smoke
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Build and verify isolated synthetic container
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Verify deployable container with synthetic data
         run: python3 scripts/verify-container.py --evidence "${RUNNER_TEMP}/container-evidence.json"
-      - name: Retain image identity and verification evidence
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: container-evidence
-          path: ${{ runner.temp }}/container-evidence.json
-          if-no-files-found: error
 
   scans:
     name: Scans
-    runs-on: ubuntu-latest
     if: always()
-    needs:
-      - browser-ux
-      - build-backend
-      - coverage-summary
-      - frontend-verification
-      - postgres-integration
-      - snyk-security
-      - spell-check
-      - container-smoke
-    env:
-      BACKEND_RESULT: ${{ needs.build-backend.result }}
-      BROWSER_RESULT: ${{ needs.browser-ux.result }}
-      COVERAGE_RESULT: ${{ needs.coverage-summary.result }}
-      FRONTEND_RESULT: ${{ needs.frontend-verification.result }}
-      POSTGRES_RESULT: ${{ needs.postgres-integration.result }}
-      SECURITY_RESULT: ${{ needs.snyk-security.result }}
-      SPELL_RESULT: ${{ needs.spell-check.result }}
-      CONTAINER_RESULT: ${{ needs.container-smoke.result }}
+    runs-on: ubuntu-latest
+    needs: [frontend-verification, build-backend, postgres-integration, browser, container-smoke]
     steps:
-      - name: Enforce complete CI gate
+      - name: Enforce application checks
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          declare -A results=(
-            [frontend]="${FRONTEND_RESULT}"
-            [spell]="${SPELL_RESULT}"
-            [backend]="${BACKEND_RESULT}"
-            [postgres]="${POSTGRES_RESULT}"
-            [browser]="${BROWSER_RESULT}"
-            [coverage]="${COVERAGE_RESULT}"
-            [security]="${SECURITY_RESULT}"
-            [container]="${CONTAINER_RESULT}"
-          )
-
-          failed=false
-          {
-            echo "## Complete CI gate"
-            echo ""
-            for check in frontend spell backend postgres browser coverage security container; do
-              result="${results[$check]}"
-              echo "- ${check}: \`${result}\`"
-              if [ "${result}" != "success" ]; then
-                failed=true
-              fi
-            done
-          } >> "${GITHUB_STEP_SUMMARY}"
-
-          if [ "${failed}" = "true" ]; then
-            echo "::error title=CI gate failed::One or more required verification jobs did not succeed."
-            exit 1
-          fi
-
-          echo "All required verification jobs succeeded."
+          python3 - <<'PY'
+          import json, os, sys
+          results = json.loads(os.environ["RESULTS"])
+          required = ["frontend-verification", "build-backend", "postgres-integration", "browser"]
+          if os.environ["EVENT_NAME"] != "pull_request":
+              required.append("container-smoke")
+          failed = [name for name in required if results[name]["result"] != "success"]
+          for name in required:
+              print(f'{name}: {results[name]["result"]}')
+          sys.exit(bool(failed))
+          PY

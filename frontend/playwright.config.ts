@@ -14,6 +14,9 @@ const browserDatabaseUrl =
   process.env.BROWSER_TEST_DATABASE_URL ??
   `jdbc:postgresql://localhost:5432/financial_app?currentSchema=${browserTestSchema}`;
 const mavenWrapper = process.platform === 'win32' ? '.\\mvnw.cmd' : './mvnw';
+const backendCommand = process.env.BROWSER_TEST_BACKEND_JAR
+  ? `java -jar "${process.env.BROWSER_TEST_BACKEND_JAR}"`
+  : `${mavenWrapper} -B spring-boot:run`;
 
 export default defineConfig({
   expect: {
@@ -41,7 +44,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `${mavenWrapper} -B ${process.env.CI ? '-U ' : ''}spring-boot:run`,
+      command: backendCommand,
       cwd: backendDir,
       env: {
         DATABASE_PASSWORD: process.env.DATABASE_PASSWORD ?? 'financial_app_password',
@@ -54,7 +57,7 @@ export default defineConfig({
       reuseExistingServer: false,
       stderr: 'pipe',
       stdout: 'pipe',
-      timeout: process.env.CI ? 240_000 : 120_000,
+      timeout: 120_000,
       url: `${backendTarget}/actuator/health`,
     },
     {

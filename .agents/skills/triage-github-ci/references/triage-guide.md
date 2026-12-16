@@ -2,22 +2,19 @@
 
 ## Current Job Map
 
-| Job                  | Local equivalent                               | Common failure ownership                   |
-| -------------------- | ---------------------------------------------- | ------------------------------------------ |
-| Code Coverage        | `npm --prefix frontend run test -- --coverage` | Tests, coverage thresholds, runner         |
-| Code Quality         | `npm --prefix frontend run lint`               | Frontend code or ESLint configuration      |
-| Spell Check          | `npm run spell`                                | Documentation/code spelling or dictionary  |
-| Type Check           | `npm --prefix frontend run type-check`         | TypeScript source/configuration            |
-| Build & Test Backend | Backend formatting and `mvnw clean verify`     | Java, tests, formatting, dependencies      |
-| Build Frontend       | `npm --prefix frontend run build`              | TypeScript, Vite, dependencies             |
-| Scans                | `scripts/run-security-checks.ps1`              | Vulnerability, auth, tooling, service      |
-| CodeQL               | Hosted only                                    | Source, build, permissions, GitHub service |
-| Dependency Review    | Hosted only                                    | Lockfile, advisory, dependency scope       |
-| Deploy               | Manual placeholder                             | Workflow configuration only                |
+| Job                    | Local equivalent                   | Common failure ownership                    |
+| ---------------------- | ---------------------------------- | ------------------------------------------- |
+| Code Quality           | npm run spell and frontend checks  | Documentation, lint, types, tests, coverage |
+| Build & Test Backend   | Maven clean verify                 | Java, tests, formatting, dependencies       |
+| PostgreSQL Integration | Maven postgres-integration profile | Database and migrations                     |
+| Browser tests          | scripts/run-browser-checks.ps1     | Browser, service startup, application       |
+| Scans                  | Aggregate CI gate                  | Inspect the failed upstream job             |
+| CodeQL                 | Hosted only                        | Source, build, permissions, GitHub service  |
+| Dependency Review      | Hosted only                        | Lockfile, advisory, dependency scope        |
 
-`build-backend` and `build-frontend` depend on the four frontend quality jobs.
-`scans` depends on both builds. A skipped downstream job usually reflects an
-upstream failure rather than a second defect.
+The Scans job aggregates application checks. Browser tests use the backend
+JAR from the build job. Weekly verification runs the complete browser suite
+and the authenticated dependency scan.
 
 ## Failure Classification
 
