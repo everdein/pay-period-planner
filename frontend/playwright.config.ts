@@ -41,7 +41,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `${mavenWrapper} -B spring-boot:run`,
+      command: `${mavenWrapper} -B ${process.env.CI ? '-U ' : ''}spring-boot:run`,
       cwd: backendDir,
       env: {
         DATABASE_PASSWORD: process.env.DATABASE_PASSWORD ?? 'financial_app_password',
