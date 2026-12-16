@@ -54,7 +54,7 @@ export default defineConfig({
       reuseExistingServer: false,
       stderr: 'pipe',
       stdout: 'pipe',
-      timeout: 120_000,
+      timeout: process.env.CI ? 240_000 : 120_000,
       url: `${backendTarget}/actuator/health`,
     },
     {
