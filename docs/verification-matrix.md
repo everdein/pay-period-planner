@@ -4,7 +4,7 @@
 
 Container packaging additionally requires
 `python3 scripts/verify-container.py --evidence /tmp/planner-container-evidence.json`
-on a Docker-capable machine. CI's Container smoke job runs this against isolated
+on a Docker-capable machine. The main branch Container smoke job runs this against isolated
 synthetic PostgreSQL and feeds the required Scans aggregate. See the
 [runtime guide](container-runtime.md) for exact scope and TLS limitations.
 
@@ -54,16 +54,14 @@ to reproduce and qualify them.
 | PowerShell scripts              | PowerShell parser plus safest applicable execution     | Full local verification when orchestration changed        | Exit codes, working directory, cleanup, mutation scope                   |
 | Dependency/lockfile             | Clean install and affected build/tests                 | Full local verification and authenticated security checks | Direct/transitive path, compatibility, both lock files                   |
 | GitHub workflow                 | Run exact local equivalents                            | Hosted PR run required                                    | Events, permissions, job dependencies, cache paths, secrets              |
-| Hosted AI workflow              | Review workflow YAML and docs                          | Hosted PR run required                                    | Copilot policy, billing, permissions, non-blocking behavior              |
-| PR advisory workflow            | Review workflow YAML, scripts, and docs                | Hosted PR evidence required                               | Advisory packets are context, not pass/fail evidence                     |
 | Issue workflow                  | Review issue forms and implementation guide            | Hosted issue form rendering                               | Scope, data-safety, acceptance criteria, write boundaries                |
-| Documentation drift             | `scripts/check-documentation-drift.ps1`                | Hosted PR Advisory workflow                               | Drift packets are hints; verify source claims before acting              |
-| Dependency triage               | `scripts/triage-dependency-updates.ps1`                | Dependabot PR plus hosted PR Advisory workflow            | Release notes, lockfiles, security status, compatibility risk            |
-| Scheduled maintenance           | `scripts/generate-engineering-status.ps1`              | Weekly maintenance workflow                               | Packets are advisory; external writes require user intent                |
+| Documentation drift             | `scripts/check-documentation-drift.ps1`                | Local drift script                                        | Drift packets are hints; verify source claims before acting              |
+| Dependency triage               | `scripts/triage-dependency-updates.ps1`                | Dependabot PR and local triage script                     | Release notes, lockfiles, security status, compatibility risk            |
+| Weekly verification             | Full browser and security scripts                      | Weekly verification workflow                              | Full browser suite and dependency scan                                   |
 | Security configuration          | Focused configuration inspection                       | Authenticated Snyk scan                                   | Tool/auth state, severity threshold, fixed versions                      |
 | Observability/correlation       | Filter, security, API-client, and error-boundary tests | Full local verification                                   | No sensitive fields; bounded metric tags; protected Actuator             |
-| Accessibility                   | Focused interaction tests plus live axe browser audit  | Full local verification and hosted Browser & UX job       | Manual screen-reader/keyboard protocol when interaction changed          |
-| Responsive UI                   | Focused live responsive browser audit                  | Full local verification and hosted Browser & UX job       | 320/390/768/1024 widths; contained controls and table/list reflow        |
+| Accessibility                   | Focused interaction tests plus live axe browser audit  | Full local verification and weekly browser suite          | Manual screen-reader/keyboard protocol when interaction changed          |
+| Responsive UI                   | Focused live responsive browser audit                  | Full local verification and weekly browser suite          | 320/390/768/1024 widths; contained controls and table/list reflow        |
 | Browser workflow                | `scripts/run-browser-checks.ps1`                       | Full local verification plus browser smoke when relevant  | Synthetic data, screenshots/traces only when intentionally shared        |
 | Cross-layer feature             | Narrow checks in every affected layer                  | Full local verification                                   | End-to-end contract and persistence parity                               |
 
@@ -86,7 +84,7 @@ without PostgreSQL or external services:
 
 They cover committed weekly changes, initial/no-change comparisons, independent
 collector failures, summary preservation, and sanitized retained packets. CI's
-Spell Check job and the weekly maintenance workflow run these checks.
+Code Quality job runs spelling and corpus validation; packet regression checks are available locally.
 
 ### Environment and setup
 
@@ -203,8 +201,7 @@ PostgreSQL verification is required for changes to:
 This focused Playwright suite uses an isolated PostgreSQL schema and applies
 axe WCAG A/AA rules to account access, onboarding, every financial section,
 and the removal dialog. It also verifies modal focus entry, Escape dismissal,
-and focus return. CI runs the complete Playwright suite in the `Browser & UX`
-job, and the final `Scans` gate depends on that job.
+and focus return. Weekly verification runs the complete Playwright suite. Pull requests run browser smoke through `Scans`.
 
 Automated checks do not replace a screen reader. Follow
 `docs/accessibility-verification.md` for the synthetic-data-only keyboard and
@@ -221,9 +218,7 @@ This focused Playwright suite uses an isolated PostgreSQL schema and traverses
 signup, onboarding, compact navigation, and all twelve financial sections at
 320, 390, 768, and 1024 pixels wide. It rejects page-level horizontal overflow,
 out-of-viewport controls or table regions, undersized non-table controls, and
-incorrect navigation behavior at the 900-pixel breakpoint. CI runs the same
-suite in the `Browser & UX` job, and the final `Scans` gate depends on that
-job.
+incorrect navigation behavior at the 900-pixel breakpoint. Weekly verification runs the full suite. Pull requests run browser smoke through `Scans`.
 
 Follow `docs/responsive-verification.md` for the full automated contract and
 the synthetic-data-only manual viewport, orientation, and zoom checks.
@@ -273,16 +268,10 @@ authenticated Snyk discovery across all projects. A missing or mismatched CLI,
 missing authentication, or an unavailable service is a skipped/failed check,
 not a pass.
 
-CI reads the same pin, installs that exact npm package version, verifies
-`snyk --version`, and then scans. For a Snyk upgrade, update the pin, install
-the matching local CLI or direct binary, run this command, and verify the
-hosted pull-request scan. Do not replace the pin with `latest`.
-
-Dependabot-triggered GitHub Actions runs may not receive repository secrets.
-For those runs, the hosted CI scan job skips the internal Snyk CLI step with a
-warning when `SNYK_TOKEN` is unavailable. Treat that as skipped CLI evidence,
-not a pass; use the external Snyk PR check or an owner-approved manual rerun
-when dependency risk requires authenticated CLI confirmation.
+Weekly verification installs the pinned CLI and scans all projects. Pull
+requests use GitHub Dependency Review for newly introduced vulnerabilities.
+A missing weekly Snyk token fails the scan. Update the pin deliberately when
+upgrading the CLI.
 
 Snyk MCP/API usage is supporting triage only. It can explain findings or
 propose upgrades, but it does not replace the security script or hosted CI
@@ -291,7 +280,7 @@ manifest, advisory identifier, fixed version, and skipped/unavailable checks
 without exposing token values.
 
 GitHub CodeQL analyzes Java and JavaScript/TypeScript on pull requests, pushes
-to `main`, a weekly schedule, and manual dispatches. Review the uploaded code
+to `main`, and manual dispatches. Review the uploaded code
 scanning alerts as well as the workflow result: successful analysis confirms
 that results were uploaded, not that there are no alerts. Its repository
 configuration excludes `frontend/coverage/` because that directory contains
@@ -346,30 +335,22 @@ complete. Explain why they were required and what target they used.
 
 ## CI Mapping
 
-| GitHub job             | Local equivalent                                      | Hosted-only concern                                                       |
-| ---------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------- |
-| Code Quality           | Frontend compatibility, lint, typecheck, tests, build | Clean Linux install, coverage artifact, and runner behavior               |
-| Spell Check            | Root spell plus corpus validation                     | Clean checkout/install and exact approved-file resolution                 |
-| Build & Test Backend   | Formatting plus Maven `clean verify`                  | Linux/JDK action/cache                                                    |
-| PostgreSQL Integration | Maven `postgres-integration` profile                  | Ephemeral PostgreSQL service container and Linux/JDK action/cache         |
-| Browser & UX           | Complete `scripts/run-browser-checks.ps1` suite       | Ephemeral PostgreSQL, Chromium install, and Linux service startup         |
-| Coverage Summary       | Coverage summary script                               | Artifact download and GitHub job summary                                  |
-| Snyk Security          | Security script                                       | Repository secret, Dependabot secret restrictions, and hosted Snyk access |
-| Scans                  | Aggregate completion gate                             | Required status across every CI verification result                       |
-| CodeQL                 | No complete local equivalent                          | Hosted Java and JavaScript/TypeScript analysis                            |
-| Dependency Review      | No complete local equivalent                          | Pull-request dependency graph and advisory data                           |
-| Dependabot Auto-merge  | No local equivalent                                   | Patch-only metadata gate plus protected-branch checks                     |
-| Copilot Review         | No local equivalent                                   | Copilot policy, budget, and reviewer API                                  |
-| PR Advisory            | Documentation drift and dependency triage scripts     | Pull request diff and combined job summary                                |
-| Issue Forms            | No local equivalent                                   | GitHub issue form rendering                                               |
-| Weekly Maintenance     | Engineering status script                             | Schedule actor, audits, recent CI runs                                    |
+| GitHub job             | Local equivalent                         | Hosted concern                               |
+| ---------------------- | ---------------------------------------- | -------------------------------------------- |
+| Code Quality           | Spell, corpus, frontend checks and build | Clean install and coverage thresholds        |
+| Build & Test Backend   | Formatting and Maven clean verify        | JDK and executable JAR artifact              |
+| PostgreSQL Integration | Maven postgres-integration profile       | Ephemeral PostgreSQL                         |
+| Browser smoke          | Focused Playwright smoke tests           | Browser installation and packaged backend    |
+| Container smoke        | scripts/verify-container.py              | Main branch container verification           |
+| Scans                  | Aggregate application gate               | Required CI results                          |
+| CodeQL                 | No complete local equivalent             | Java and TypeScript analysis                 |
+| Dependency Review      | No complete local equivalent             | New high or critical dependency findings     |
+| Weekly verification    | Full browser checks and security script  | Full Playwright suite and authenticated Snyk |
+| Dependabot Auto-merge  | No local equivalent                      | Patch eligibility and required checks        |
 
-CI runs the same `postgres-integration` Maven profile and complete six-test
-Playwright suite as the local workflows. Snyk runs concurrently with product
-verification, and the downstream `Scans` job aggregates frontend, spelling,
-backend, PostgreSQL, browser, coverage-summary, and Snyk results into one
-required completion gate. A hosted run is still required to validate service-
-container behavior.
+CI runs the PostgreSQL integration profile and two browser smoke scenarios.
+Weekly verification runs all six browser tests. Both use the packaged backend
+JAR and isolated PostgreSQL. Hosted runs verify service startup.
 
 ## Verification Evidence
 

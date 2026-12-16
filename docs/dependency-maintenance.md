@@ -55,7 +55,7 @@ The November 2 npm audit reports moderate GHSA-g3hv-75wg-m249 through developmen
 
 ## Backend
 
-Java **25 LTS**, Spring Boot **4.1.2**, Jackson BOM **3.2.4** (including annotations 2.22), Logback **1.6.5**, PostgreSQL JDBC **42.7.14**, Log4j **2.26.1**, Tomcat **11.0.27**, Maven **3.10.0**, JaCoCo **0.8.16**, Spotless **3.10.4**, SortPom **4.0.0**, and Snyk CLI **1.1308.3**. The Spring Boot parent manages Spring Framework, Flyway and remaining platform dependencies.
+Java **25 LTS**, Spring Boot **4.1.3**, Jackson BOM **3.3.1** (including annotations 2.23), Logback **1.6.5**, PostgreSQL JDBC **42.7.15**, Log4j **2.26.1**, Tomcat **11.0.27**, Maven **3.10.0**, JaCoCo **0.8.16**, Spotless **3.10.4**, SortPom **4.0.0**, and Snyk CLI **1.1308.3**. The Spring Boot parent manages Spring Framework, Flyway and remaining platform dependencies.
 
 [ADR 0031](adr/0031-adopt-java-25-lts.md) records the Java baseline change. PostgreSQL remains on the stable 18 release line; the CI service image tracks its current patch. This update does not migrate or modify personal databases. No schema or API contract changes are required.
 
