@@ -266,8 +266,8 @@ changes in a new ADR.
 ### LIM-022 — Snyk CLI version drift
 
 - **Status:** Resolved on 2026-07-13
-- **Resolution:** `.snyk-cli-version` is the repository source of truth. Weekly verification
-  installs and verifies that exact npm package version, and the local security
+- **Resolution:** `.snyk-cli-version` is the repository source of truth. Weekly
+  verification installs and verifies that exact npm package version, and the local security
   script rejects a different installed CLI before scanning.
 - **Upgrade rule:** Change the pin intentionally, install the matching local
   CLI or direct binary, run the authenticated local security checks, and
