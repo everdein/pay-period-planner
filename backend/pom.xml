@@ -24,7 +24,7 @@
         <jackson-bom.version>3.2.4</jackson-bom.version>
         <logback.version>1.6.5</logback.version>
         <log4j2.version>2.26.1</log4j2.version>
-        <postgresql.version>42.7.14</postgresql.version>
+        <postgresql.version>42.7.15</postgresql.version>
         <sortpom.version>4.0.0</sortpom.version>
         <spotless.version>3.10.4</spotless.version>
         <tomcat.version>11.0.27</tomcat.version>
