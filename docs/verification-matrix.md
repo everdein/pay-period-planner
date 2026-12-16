@@ -86,7 +86,7 @@ without PostgreSQL or external services:
 
 They cover committed weekly changes, initial/no-change comparisons, independent
 collector failures, summary preservation, and sanitized retained packets. CI's
-Spell Check job and the weekly maintenance workflow run these checks.
+Spell Check job runs these checks.
 
 ### Environment and setup
 
@@ -359,7 +359,6 @@ complete. Explain why they were required and what target they used.
 | CodeQL                 | No complete local equivalent                          | Hosted Java and JavaScript/TypeScript analysis                            |
 | Dependency Review      | No complete local equivalent                          | Pull-request dependency graph and advisory data                           |
 | Dependabot Auto-merge  | No local equivalent                                   | Patch-only metadata gate plus protected-branch checks                     |
-| Copilot Review         | No local equivalent                                   | Copilot policy, budget, and reviewer API                                  |
 | PR Advisory            | Documentation drift and dependency triage scripts     | Pull request diff and combined job summary                                |
 | Issue Forms            | No local equivalent                                   | GitHub issue form rendering                                               |
 | Weekly Maintenance     | Engineering status script                             | Schedule actor, audits, recent CI runs                                    |

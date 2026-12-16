@@ -63,19 +63,6 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Verify maintenance packet regressions
-        id: packet-tests
-        if: always() && steps.checkout.outcome == 'success'
-        continue-on-error: true
-        shell: pwsh
-        run: ./scripts/test-maintenance-packets.ps1
-
-      - name: Spell check
-        id: spell
-        if: always() && steps.root-install.outcome == 'success'
-        continue-on-error: true
-        run: npm run spell
-
       - name: Root dependency audit
         id: root-audit
         if: always() && steps.root-install.outcome == 'success'
@@ -121,9 +108,9 @@ jobs:
           STEP_OUTCOMES: ${{ toJSON(steps) }}
         run: |
           $outcomes = $env:STEP_OUTCOMES | ConvertFrom-Json
-          $required = @('checkout', 'packets', 'node', 'root-install', 'frontend-install', 'packet-tests', 'spell', 'root-audit', 'frontend-audit', 'recent-ci', 'artifacts')
+          $required = @('checkout', 'packets', 'node', 'root-install', 'frontend-install', 'root-audit', 'frontend-audit', 'recent-ci', 'artifacts')
           $failed = @($required | Where-Object { $outcomes.$_.outcome -ne 'success' })
-          $summary = @('## Maintenance completion policy', '', 'High-or-critical dependency findings fail this review. Failed or skipped diagnostics are incomplete, not clean.', '')
+          $summary = @('## Maintenance completion policy', '', 'High-or-critical dependency findings fail this review. Failed or skipped maintenance diagnostics are incomplete, not clean. Spell and packet regression checks run in required CI.', '')
           foreach ($name in $required) { $summary += "- ${name}: $($outcomes.$name.outcome)" }
           $summary | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
           if ($failed.Count -gt 0) { throw 'Maintenance review incomplete or failed; inspect the named steps and retained packets.' }

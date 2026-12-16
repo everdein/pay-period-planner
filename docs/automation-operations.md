@@ -75,7 +75,6 @@ The repository currently uses:
 - `ci.yml` for spelling, quality, frontend/backend builds, coverage,
   PostgreSQL integration, browser, accessibility, responsive, and scans;
 - `codeql.yml` and `dependency-review.yml` for hosted security analysis;
-- `copilot-review.yml` for non-blocking review requests;
 - `dependabot-auto-merge.yml` for patch-only auto-merge after required checks;
 - `pr-advisory.yml` for combined documentation-drift and dependency-triage
   context;
@@ -137,8 +136,9 @@ agent consolidates findings and owns the final severity and release judgment.
 ## Scheduled Maintenance
 
 `weekly-maintenance.yml` runs deterministic status, dependency, documentation,
-spelling, audit, and recent-CI checks on GitHub-hosted runners. Its existing
-Monday schedule is 07:15 America/Los_Angeles (10:15 America/New_York while
+audit, and recent-CI checks on GitHub-hosted runners. Spelling and maintenance
+packet regression checks run in CI only, avoiding duplicate weekly execution.
+Its Monday schedule is 07:15 America/Los_Angeles (10:15 America/New_York while
 both locations observe the same daylight-saving offset). The workflow's IANA
 time zone, not the cron text alone, determines the run time. Packet findings
 are advisory; before acting,
@@ -179,11 +179,11 @@ Only the selected Markdown and JSON packet files are uploaded, for 14 days;
 database rows, exports, and raw logs are excluded. Dependency triage is a
 declared inventory, not registry update discovery or an authenticated scan.
 
-Failed or skipped collection, installation, spelling, audit, recent-CI, test,
-or artifact steps fail the final completion gate. High-or-critical dependency
-findings continue to fail the review. Independent diagnostics still run when
-another check fails. Quiet healthy runs write summaries without opening issues
-or posting messages.
+Failed or skipped packet collection, installation, audit, recent-CI, or artifact
+steps fail the final completion gate. High-or-critical dependency findings
+continue to fail the review. Spelling and packet regression checks remain
+required in CI. Independent diagnostics still run when another check fails.
+Quiet healthy runs write summaries without opening issues or posting messages.
 
 Run `scripts/test-maintenance-packets.ps1` for synthetic regression checks of
 committed changes, initial and no-change windows, summary preservation,
